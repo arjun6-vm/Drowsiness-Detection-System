@@ -708,15 +708,19 @@ def video_feed():
     driver = session.get('user')
     return Response(generate_frames(driver_username=driver), mimetype='multipart/x-mixed-replace; boundary=frame')
 
+driver_states = {}
+driver_states_lock = threading.Lock()
+
 @app.route('/process_frame', methods=['POST'])
 def process_frame():
     import base64
     import numpy as np
-    global closed_start_time, open_start_time, warning_count, last_eyes_open_time, event_registered
 
     driver_username = session.get('user')
+    if not driver_username:
+        return jsonify({'error': 'Authentication required'}), 401
     if not monitoring_active or monitoring_paused:
-        return jsonify({'status': 'paused_or_stopped', 'eyes_open': True, 'ear': 0.0, 'warning_count': warning_count, 'alert': 'none'})
+        return jsonify({'status': 'paused_or_stopped', 'eyes_open': True, 'ear': 0.0, 'warning_count': 0, 'alert': 'none'})
 
     data = request.get_json(silent=True) or {}
     img_data = data.get('image', '')
@@ -750,39 +754,42 @@ def process_frame():
     current_time = time.time()
     alert_state = 'none'
 
-    if eyes_open:
-        closed_start_time = None
-        event_registered = False
-        last_eyes_open_time = current_time
-        if warning_count > 0:
-            if open_start_time is None:
-                open_start_time = current_time
-            elif (current_time - open_start_time) > EYES_OPEN_RESET_THRESHOLD:
-                log_event('reset', 'Eyes opened, warnings reset', username=driver_username)
-                warning_count = 0
-                open_start_time = None
-        else:
-            open_start_time = None
-    else:
-        open_start_time = None
-        if closed_start_time is None:
-            closed_start_time = current_time
-            event_registered = False
-        closed_duration = current_time - closed_start_time
-        if closed_duration >= EYES_CLOSED_THRESHOLD * (warning_count + 1):
-            warning_count += 1
-            log_event('warning', f'Eyes closed for {closed_duration:.1f}s', username=driver_username)
-            event_registered = True
-            if warning_count < 4:
-                alert_state = 'warning'
+    with driver_states_lock:
+        st = driver_states.setdefault(driver_username, {
+            'closed_start_time': None,
+            'open_start_time': None,
+            'warning_count': 0,
+        })
+        if eyes_open:
+            st['closed_start_time'] = None
+            if st['warning_count'] > 0:
+                if st['open_start_time'] is None:
+                    st['open_start_time'] = current_time
+                elif (current_time - st['open_start_time']) > EYES_OPEN_RESET_THRESHOLD:
+                    log_event('reset', 'Eyes opened, warnings reset', username=driver_username)
+                    st['warning_count'] = 0
+                    st['open_start_time'] = None
             else:
-                alert_state = 'critical'
-                log_event('alert', 'Final alert triggered', username=driver_username)
+                st['open_start_time'] = None
+        else:
+            st['open_start_time'] = None
+            if st['closed_start_time'] is None:
+                st['closed_start_time'] = current_time
+            closed_duration = current_time - st['closed_start_time']
+            if closed_duration >= EYES_CLOSED_THRESHOLD * (st['warning_count'] + 1):
+                st['warning_count'] += 1
+                log_event('warning', f'Eyes closed for {closed_duration:.1f}s', username=driver_username)
+                if st['warning_count'] < 4:
+                    alert_state = 'warning'
+                else:
+                    alert_state = 'critical'
+                    log_event('alert', 'Final alert triggered', username=driver_username)
+        w_count = st['warning_count']
 
     return jsonify({
         'eyes_open': eyes_open,
         'ear': round(avg_ear, 3),
-        'warning_count': warning_count,
+        'warning_count': w_count,
         'alert': alert_state
     })
 
