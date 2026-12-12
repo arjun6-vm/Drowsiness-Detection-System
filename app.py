@@ -708,6 +708,84 @@ def video_feed():
     driver = session.get('user')
     return Response(generate_frames(driver_username=driver), mimetype='multipart/x-mixed-replace; boundary=frame')
 
+@app.route('/process_frame', methods=['POST'])
+def process_frame():
+    import base64
+    import numpy as np
+    global closed_start_time, open_start_time, warning_count, last_eyes_open_time, event_registered
+
+    driver_username = session.get('user')
+    if not monitoring_active or monitoring_paused:
+        return jsonify({'status': 'paused_or_stopped', 'eyes_open': True, 'ear': 0.0, 'warning_count': warning_count, 'alert': 'none'})
+
+    data = request.get_json(silent=True) or {}
+    img_data = data.get('image', '')
+    if not img_data or ',' not in img_data:
+        return jsonify({'error': 'No image data'}), 400
+
+    try:
+        encoded = img_data.split(',', 1)[1]
+        img_bytes = base64.b64decode(encoded)
+        np_arr = np.frombuffer(img_bytes, np.uint8)
+        frame = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
+        if frame is None:
+            return jsonify({'error': 'Invalid image'}), 400
+    except Exception:
+        return jsonify({'error': 'Decode failed'}), 400
+
+    frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+    results = face_mesh.process(frame_rgb)
+
+    eyes_open = False
+    avg_ear = 0.0
+    if results.multi_face_landmarks:
+        for face_landmarks in results.multi_face_landmarks:
+            fh, fw = frame.shape[:2]
+            left_ear = eye_aspect_ratio(face_landmarks, LEFT_EYE_INDICES, fw, fh)
+            right_ear = eye_aspect_ratio(face_landmarks, RIGHT_EYE_INDICES, fw, fh)
+            avg_ear = (left_ear + right_ear) / 2.0
+            if avg_ear > 0.25:
+                eyes_open = True
+
+    current_time = time.time()
+    alert_state = 'none'
+
+    if eyes_open:
+        closed_start_time = None
+        event_registered = False
+        last_eyes_open_time = current_time
+        if warning_count > 0:
+            if open_start_time is None:
+                open_start_time = current_time
+            elif (current_time - open_start_time) > EYES_OPEN_RESET_THRESHOLD:
+                log_event('reset', 'Eyes opened, warnings reset', username=driver_username)
+                warning_count = 0
+                open_start_time = None
+        else:
+            open_start_time = None
+    else:
+        open_start_time = None
+        if closed_start_time is None:
+            closed_start_time = current_time
+            event_registered = False
+        closed_duration = current_time - closed_start_time
+        if closed_duration >= EYES_CLOSED_THRESHOLD * (warning_count + 1):
+            warning_count += 1
+            log_event('warning', f'Eyes closed for {closed_duration:.1f}s', username=driver_username)
+            event_registered = True
+            if warning_count < 4:
+                alert_state = 'warning'
+            else:
+                alert_state = 'critical'
+                log_event('alert', 'Final alert triggered', username=driver_username)
+
+    return jsonify({
+        'eyes_open': eyes_open,
+        'ear': round(avg_ear, 3),
+        'warning_count': warning_count,
+        'alert': alert_state
+    })
+
 @app.route('/get_ip_location')
 def get_ip_location():
     """Endpoint to get IP-based location as fallback"""

@@ -17,6 +17,8 @@
             <span>LIVE FEED</span>
         </div>
         <img src="{{ url_for('video_feed') }}" alt="SafeDrive Camera Feed" class="camera-feed-img" id="live-video-feed">
+        <video id="browser-webcam" autoplay playsinline muted class="camera-feed-img" style="display:none;"></video>
+        <canvas id="webcam-canvas" width="320" height="240" style="display:none;"></canvas>
     </div>
 
     <!-- Status Indicators: Real existing states only -->
@@ -209,6 +211,63 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     requestGpsCoordinates();
     setInterval(requestGpsCoordinates, 60000);
+});
+// Browser Webcam Streaming (for Cloud/Docker deployments)
+let webcamStream = null;
+let frameInterval = null;
+const audioCtx = (window.AudioContext || window.webkitAudioContext) ? new (window.AudioContext || window.webkitAudioContext)() : null;
+
+function playBrowserBeep(freq, durationMs) {
+    if (!audioCtx) return;
+    try {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        setTimeout(() => osc.stop(), durationMs);
+    } catch (e) {}
+}
+
+async function startBrowserWebcam() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+    try {
+        webcamStream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240 } });
+        const video = document.getElementById('browser-webcam');
+        const img = document.getElementById('live-video-feed');
+        const canvas = document.getElementById('webcam-canvas');
+        if (!video || !canvas) return;
+        video.srcObject = webcamStream;
+        video.style.display = 'block';
+        if (img) img.style.display = 'none';
+
+        const ctx = canvas.getContext('2d');
+        if (frameInterval) clearInterval(frameInterval);
+        frameInterval = setInterval(async () => {
+            if (currentMonitoringState !== 'ACTIVE') return;
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.6);
+            try {
+                const res = await fetch('/process_frame', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ image: dataUrl })
+                });
+                const result = await res.json();
+                if (result.alert === 'warning') playBrowserBeep(2000, 1000);
+                else if (result.alert === 'critical') playBrowserBeep(3500, 2000);
+            } catch (e) {}
+        }, 200);
+    } catch (err) {
+        console.warn('Browser webcam not started:', err);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    startBrowserWebcam();
 });
 </script>
 {% endblock %}

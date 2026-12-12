@@ -1,7 +1,5 @@
 services:
   - type: web
     name: safedrive-ai
-    env: python
-    buildCommand: pip install -r requirements.txt
-    startCommand: python run_server.py
+    env: docker
     plan: free
