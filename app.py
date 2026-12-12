@@ -960,6 +960,30 @@ SafeDrive Driver Safety AI"""
     msg.attach(MIMEText(plain_text, 'plain'))
     msg.attach(MIMEText(html_content, 'html'))
 
+    # HTTPS API delivery (Brevo) for cloud environments where SMTP ports are blocked
+    brevo_key = os.getenv('BREVO_API_KEY', '').strip()
+    if brevo_key:
+        try:
+            import requests as _req
+            r = _req.post(
+                'https://api.brevo.com/v3/smtp/email',
+                headers={'api-key': brevo_key, 'Content-Type': 'application/json'},
+                json={
+                    'sender': {'name': 'SafeDrive AI', 'email': sender_email or 'noreply@safedrive.ai'},
+                    'to': [{'email': recipient_email}],
+                    'subject': subject,
+                    'htmlContent': html_content,
+                    'textContent': plain_text
+                },
+                timeout=10
+            )
+            if r.status_code in (200, 201, 202):
+                print(f"[SafeDrive OTP] Delivered {purpose} OTP email to {recipient_email} via Brevo HTTPS API")
+                return True
+            print(f"[SafeDrive OTP] Brevo API error {r.status_code}: {r.text[:200]}")
+        except Exception as e_brevo:
+            print(f"[SafeDrive OTP] Brevo API exception: {e_brevo}")
+
     # Delivery attempt
     try:
         with smtplib.SMTP("smtp.gmail.com", 587, timeout=10) as server:

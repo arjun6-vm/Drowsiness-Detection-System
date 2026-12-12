@@ -117,6 +117,24 @@ This is an automated emergency alert from the Drowsiness Detection System.
         msg['X-Priority'] = '1'  # High priority
         msg['X-MSMail-Priority'] = 'High'
 
+        brevo_key = os.getenv('BREVO_API_KEY', '').strip()
+        if brevo_key:
+            r = requests.post(
+                'https://api.brevo.com/v3/smtp/email',
+                headers={'api-key': brevo_key, 'Content-Type': 'application/json'},
+                json={
+                    'sender': {'name': 'SafeDrive Emergency', 'email': sender_email or 'noreply@safedrive.ai'},
+                    'to': [{'email': receiver_email}],
+                    'subject': subject,
+                    'textContent': body
+                },
+                timeout=10
+            )
+            if r.status_code in (200, 201, 202):
+                print("Emergency email sent successfully via Brevo HTTPS API.")
+                return
+            raise RuntimeError(f"Brevo API error {r.status_code}: {r.text[:200]}")
+
         try:
             # Use SMTP_SSL for port 465 (implicit SSL) which is often more reliable
             with smtplib.SMTP_SSL('smtp.gmail.com', 465) as server:
