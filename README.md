@@ -1,6 +1,5 @@
 # SafeDrive — AI-Powered Driver Safety Prototype
 
-> **Live Demo**: [https://safedrive-amv.onrender.com](https://safedrive-amv.onrender.com)  
 > **Driver Drowsiness Detection and Alertness Research Prototype**  
 > An experimental computer-vision application developed to detect signs of driver eye closure in real time using a standard webcam (local or browser-based via `getUserMedia`), trigger progressive audible warnings, and send notification emails with location data to manually designated emergency contacts.
 
