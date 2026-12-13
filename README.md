@@ -1,7 +1,15 @@
 # SafeDrive — AI-Powered Driver Safety Prototype
 
+> **Live Demo**: [https://safedrive-amv.onrender.com](https://safedrive-amv.onrender.com)  
 > **Driver Drowsiness Detection and Alertness Research Prototype**  
-> An experimental computer-vision application developed to detect signs of driver eye closure in real time using a standard webcam, trigger progressive audible warnings, and send notification emails with location data to manually designated emergency contacts.
+> An experimental computer-vision application developed to detect signs of driver eye closure in real time using a standard webcam (local or browser-based via `getUserMedia`), trigger progressive audible warnings, and send notification emails with location data to manually designated emergency contacts.
+
+---
+
+### Cloud & Docker Architecture
+- **Containerized Deployment (`Dockerfile`)**: `python:3.11-slim` with `opencv-python-headless`, `mediapipe==0.10.15`, and `gunicorn`.
+- **Browser-to-Flask Streaming**: Captures webcam frames in the browser at 5 FPS (`/process_frame`) and plays Web Audio API alerts.
+- **Cloud Database & Email**: Backed by **MongoDB Atlas** (`MONGO_URI`) and **Brevo HTTPS Email API** (`BREVO_API_KEY`) for reliable cloud OTP and emergency alert delivery.
 
 ---
 
