@@ -179,12 +179,13 @@ def log_event(event_type, message, username=None):
         except Exception:
             owner = None
 
-    timestamp = time.strftime('%Y-%m-%d %H:%M:%S')
+    timestamp = datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
+    w_count = driver_states.get(owner, {}).get('warning_count', warning_count) if owner else warning_count
     log_data = {
         "timestamp": timestamp,
         "username": owner,
         "event_type": event_type,
-        "warning_count": warning_count,
+        "warning_count": w_count,
         "message": message
     }
     try:
@@ -662,19 +663,30 @@ def download_report():
     if 'user' not in session:
         return redirect(url_for('login'))
     current_driver = session['user']
+    tz_offset_min = request.args.get('tz_offset', type=int)
     # Strictly export only events owned by the authenticated driver
     events = list(logs_collection.find({'username': current_driver}).sort("timestamp", -1))
 
     si = StringIO()
     cw = csv.writer(si)
-    cw.writerow(['Timestamp', 'Event Type', 'Message', 'Warning Count'])
+    cw.writerow(['Date & Time (Local)', 'Event Type', 'Message & Details', 'Warning Level'])
 
     for event in events:
+        raw_ts = str(event.get('timestamp', ''))
+        display_ts = raw_ts
+        if tz_offset_min is not None and raw_ts:
+            try:
+                clean_ts = raw_ts.rstrip('Z')
+                dt = datetime.fromisoformat(clean_ts) if 'T' in clean_ts else datetime.strptime(clean_ts, '%Y-%m-%d %H:%M:%S')
+                local_dt = dt - timedelta(minutes=tz_offset_min)
+                display_ts = local_dt.strftime('%Y-%m-%d %H:%M:%S')
+            except Exception:
+                pass
         cw.writerow([
-            event.get('timestamp', ''),
+            display_ts,
             event.get('event_type', ''),
             event.get('message', ''),
-            event.get('warning_count', '')
+            event.get('warning_count', 0)
         ])
 
     output = si.getvalue()
