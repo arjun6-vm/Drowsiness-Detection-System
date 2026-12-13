@@ -239,13 +239,6 @@
                         <button type="button" id="btn-cam-on" onclick="setFeatureState('camera', true)" style="padding: 6px 14px; font-size: 0.82rem; font-weight: 700; border: none; border-radius: 7px; cursor: pointer; transition: all 0.2s;">Camera On</button>
                         <button type="button" id="btn-cam-off" onclick="setFeatureState('camera', false)" style="padding: 6px 14px; font-size: 0.82rem; font-weight: 700; border: none; border-radius: 7px; cursor: pointer; transition: all 0.2s;">Camera Off</button>
                     </div>
-                    <button type="button" class="btn-secondary-action" id="btn-recheck-cam" onclick="recheckCameraPerm()" style="padding: 8px 14px; font-size: 0.82rem;">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="23 4 23 10 17 10"></polyline>
-                            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
-                        </svg>
-                        Check Camera Permission
-                    </button>
                 </div>
             </div>
 
@@ -311,13 +304,6 @@
                         <button type="button" id="btn-gps-on" onclick="setFeatureState('gps', true)" style="padding: 6px 14px; font-size: 0.82rem; font-weight: 700; border: none; border-radius: 7px; cursor: pointer; transition: all 0.2s;">Location On</button>
                         <button type="button" id="btn-gps-off" onclick="setFeatureState('gps', false)" style="padding: 6px 14px; font-size: 0.82rem; font-weight: 700; border: none; border-radius: 7px; cursor: pointer; transition: all 0.2s;">Location Off</button>
                     </div>
-                    <button type="button" class="btn-secondary-action" id="btn-recheck-loc" onclick="recheckLocationPerm()" style="padding: 8px 14px; font-size: 0.82rem;">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="23 4 23 10 17 10"></polyline>
-                            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
-                        </svg>
-                        Check Location Permission
-                    </button>
                 </div>
             </div>
 
@@ -710,6 +696,30 @@ function syncFeatureToggles() {
     const gpsEnabled = localStorage.getItem('safedrive_gps_enabled') !== 'false';
     styleTogglePair(document.getElementById('btn-cam-on'), document.getElementById('btn-cam-off'), camEnabled);
     styleTogglePair(document.getElementById('btn-gps-on'), document.getElementById('btn-gps-off'), gpsEnabled);
+
+    const camBadge = document.getElementById('cam-perm-badge');
+    const camText = document.querySelector('#cam-status-box span');
+    if (camBadge && !camEnabled) {
+        camBadge.className = 'perm-badge perm-denied';
+        camBadge.innerHTML = '<span class="dot"></span> Disabled';
+        if (camText) camText.textContent = 'Camera is disabled in SafeDrive settings.';
+    } else if (camBadge && camEnabled && camText && camText.textContent.includes('disabled in SafeDrive')) {
+        camBadge.className = 'perm-badge perm-granted';
+        camBadge.innerHTML = '<span class="dot"></span> Allowed';
+        camText.textContent = 'Camera is ready for SafeDrive monitoring.';
+    }
+
+    const locBadge = document.getElementById('loc-perm-badge');
+    const locText = document.querySelector('#loc-status-box span');
+    if (locBadge && !gpsEnabled) {
+        locBadge.className = 'perm-badge perm-denied';
+        locBadge.innerHTML = '<span class="dot"></span> Disabled';
+        if (locText) locText.textContent = 'Location is disabled in SafeDrive settings.';
+    } else if (locBadge && gpsEnabled && locText && locText.textContent.includes('disabled in SafeDrive')) {
+        locBadge.className = 'perm-badge perm-granted';
+        locBadge.innerHTML = '<span class="dot"></span> Allowed';
+        locText.textContent = 'Location is ready for SafeDrive emergency alerts.';
+    }
 }
 function setFeatureState(type, enabled) {
     const key = type === 'camera' ? 'safedrive_camera_enabled' : 'safedrive_gps_enabled';
