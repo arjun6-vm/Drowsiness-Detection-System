@@ -1,5 +1,22 @@
 {% extends 'base.html' %}
-{% block title %}Safety Events - SafeDrive{% endblock %}
+{% block title %}Safety Events - SafeDrive<script>
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.utc-timestamp').forEach(el => {
+        const raw = (el.getAttribute('data-ts') || '').trim();
+        if (!raw) return;
+        const iso = raw.includes('T') ? (raw.endsWith('Z') ? raw : raw + 'Z') : raw.replace(' ', 'T') + 'Z';
+        const d = new Date(iso);
+        if (!isNaN(d.getTime())) {
+            el.textContent = d.toLocaleString();
+        }
+    });
+    const csvBtn = document.getElementById('btn-download-csv');
+    if (csvBtn) {
+        csvBtn.href = csvBtn.href.split('?')[0] + '?tz_offset=' + new Date().getTimezoneOffset();
+    }
+});
+</script>
+{% endblock %}
 
 {% block content %}
 <div class="page-header-banner">
@@ -51,7 +68,7 @@
                 {% if events and events|length > 0 %}
                     {% for event in events %}
                     <tr>
-                        <td style="font-family: monospace; font-size: 0.85rem; color: var(--text-muted);">
+                        <td class="utc-timestamp" data-ts="{{ event.timestamp }}" style="font-family: monospace; font-size: 0.85rem; color: var(--text-muted);">
                             {{ event.timestamp }}
                         </td>
                         <td>
@@ -107,4 +124,21 @@
         </table>
     </div>
 </div>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.utc-timestamp').forEach(el => {
+        const raw = (el.getAttribute('data-ts') || '').trim();
+        if (!raw) return;
+        const iso = raw.includes('T') ? (raw.endsWith('Z') ? raw : raw + 'Z') : raw.replace(' ', 'T') + 'Z';
+        const d = new Date(iso);
+        if (!isNaN(d.getTime())) {
+            el.textContent = d.toLocaleString();
+        }
+    });
+    const csvBtn = document.getElementById('btn-download-csv');
+    if (csvBtn) {
+        csvBtn.href = csvBtn.href.split('?')[0] + '?tz_offset=' + new Date().getTimezoneOffset();
+    }
+});
+</script>
 {% endblock %}
