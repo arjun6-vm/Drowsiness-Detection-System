@@ -674,19 +674,28 @@ def download_report():
     for event in events:
         raw_ts = str(event.get('timestamp', ''))
         display_ts = raw_ts
-        if tz_offset_min is not None and raw_ts:
+        if raw_ts:
             try:
                 clean_ts = raw_ts.rstrip('Z')
                 dt = datetime.fromisoformat(clean_ts) if 'T' in clean_ts else datetime.strptime(clean_ts, '%Y-%m-%d %H:%M:%S')
-                local_dt = dt - timedelta(minutes=tz_offset_min)
-                display_ts = local_dt.strftime('%Y-%m-%d %H:%M:%S')
+                if tz_offset_min is not None:
+                    dt = dt - timedelta(minutes=tz_offset_min)
+                display_ts = dt.strftime('%Y-%m-%d %H:%M:%S')
             except Exception:
                 pass
+        w_lvl = event.get('warning_count', 0)
+        ev_type = event.get('event_type', '')
+        if ev_type in ('STARTED', 'PAUSED', 'RESUMED', 'STOPPED', 'reset'):
+            w_display = '-'
+        elif w_lvl and int(w_lvl) >= 4:
+            w_display = f"{w_lvl} (CRITICAL)"
+        else:
+            w_display = str(w_lvl)
         cw.writerow([
             display_ts,
-            event.get('event_type', ''),
+            ev_type,
             event.get('message', ''),
-            event.get('warning_count', 0)
+            w_display
         ])
 
     output = si.getvalue()
