@@ -9,16 +9,19 @@
     </div>
 </div>
 
-<div class="safe-card camera-card">
+<div class="safe-card camera-card" style="padding: 16px;">
     <!-- Camera Viewport Frame -->
-    <div class="camera-viewport-frame">
+    <div class="camera-viewport-frame" style="max-height: 46vh; min-height: 260px; position: relative; display: flex; align-items: center; justify-content: center;">
         <div class="camera-overlay-tag">
             <span class="red-dot"></span>
             <span>LIVE FEED</span>
         </div>
-        <img src="{{ url_for('video_feed') }}" alt="SafeDrive Camera Feed" class="camera-feed-img" id="live-video-feed">
-        <video id="browser-webcam" autoplay playsinline muted class="camera-feed-img" style="display:none;"></video>
+        <img src="{{ url_for('video_feed') }}" alt="SafeDrive Camera Feed" class="camera-feed-img" id="live-video-feed" style="max-height: 44vh; object-fit: contain; display: none;">
+        <video id="browser-webcam" autoplay playsinline muted class="camera-feed-img" style="max-height: 44vh; object-fit: contain; display:none;"></video>
         <canvas id="webcam-canvas" width="320" height="240" style="display:none;"></canvas>
+        <div id="camera-status-overlay" style="display: none; text-align: center; padding: 24px; color: #f8fafc; font-weight: 700; font-size: 1.1rem; letter-spacing: 0.5px;">
+            CAMERA DISABLED
+        </div>
     </div>
 
     <!-- Status Indicators: Real existing states only -->
@@ -119,6 +122,7 @@ async function handleControl(action) {
         }
         localStorage.setItem('safedrive_monitoring_state', currentMonitoringState);
         applyMonitoringBadge(currentMonitoringState);
+        if (typeof updateViewportOverlay === 'function') updateViewportOverlay();
     } catch (err) {
         console.error('Failed to dispatch monitoring control:', err);
     }
@@ -129,9 +133,15 @@ function syncLiveMonitorPermissions(perms) {
     const camBadge = document.getElementById('camera-status-badge');
     const locBadge = document.getElementById('gps-status-badge');
 
+    const camEnabled = localStorage.getItem('safedrive_camera_enabled') !== 'false';
+    const gpsEnabled = localStorage.getItem('safedrive_gps_enabled') !== 'false';
+
     // Camera permission status sync
     if (camBadge) {
-        if (perms.camera === 'granted') {
+        if (!camEnabled) {
+            camBadge.className = 'status-stat-value badge-stopped';
+            camBadge.innerHTML = '<span id="camera-status-text">DISABLED</span>';
+        } else if (perms.camera === 'granted') {
             camBadge.className = 'status-stat-value badge-active';
             camBadge.innerHTML = '<span class="pulse-dot"></span><span id="camera-status-text">ACTIVE</span>';
         } else if (perms.camera === 'denied') {
@@ -148,7 +158,10 @@ function syncLiveMonitorPermissions(perms) {
 
     // Location / GPS permission status sync
     if (locBadge) {
-        if (perms.location === 'granted') {
+        if (!gpsEnabled) {
+            locBadge.className = 'status-stat-value badge-stopped';
+            locBadge.innerHTML = '<span id="gps-status-text">DISABLED</span>';
+        } else if (perms.location === 'granted') {
             locBadge.className = 'status-stat-value badge-active';
             locBadge.innerHTML = '<span class="pulse-dot"></span><span id="gps-status-text">ACTIVE</span>';
             requestGpsCoordinates();
@@ -192,6 +205,7 @@ function handleGpsError(error) {
 }
 
 function requestGpsCoordinates() {
+    if (localStorage.getItem('safedrive_gps_enabled') === 'false') return;
     const now = Date.now();
     if (now - lastGpsSentTime < 30000) return; // Prevent spamming, at least 30s interval
 
@@ -274,10 +288,46 @@ async function startBrowserWebcam() {
     }
 }
 
+function updateViewportOverlay() {
+    const camEnabled = localStorage.getItem('safedrive_camera_enabled') !== 'false';
+    const video = document.getElementById('browser-webcam');
+    const img = document.getElementById('live-video-feed');
+    const overlay = document.getElementById('camera-status-overlay');
+    if (!overlay) return;
+
+    if (!camEnabled) {
+        if (video) video.style.display = 'none';
+        if (img) img.style.display = 'none';
+        overlay.style.display = 'block';
+        overlay.style.color = '#f87171';
+        overlay.textContent = 'CAMERA DISABLED (Enable in Settings)';
+        return;
+    }
+    if (currentMonitoringState === 'PAUSED') {
+        if (video) video.style.display = 'none';
+        if (img) img.style.display = 'none';
+        overlay.style.display = 'block';
+        overlay.style.color = '#fbbf24';
+        overlay.textContent = 'MONITORING PAUSED — Click RESUME to continue';
+        return;
+    }
+    if (currentMonitoringState === 'STOPPED') {
+        if (video) video.style.display = 'none';
+        if (img) img.style.display = 'none';
+        overlay.style.display = 'block';
+        overlay.style.color = '#f87171';
+        overlay.textContent = 'MONITORING STOPPED — Click START to begin';
+        return;
+    }
+    overlay.style.display = 'none';
+    if (video && video.srcObject) video.style.display = 'block';
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     applyMonitoringBadge(currentMonitoringState);
+    updateViewportOverlay();
     if (localStorage.getItem('safedrive_camera_enabled') !== 'false') {
-        startBrowserWebcam();
+        startBrowserWebcam().then(updateViewportOverlay);
     }
 });
 </script>

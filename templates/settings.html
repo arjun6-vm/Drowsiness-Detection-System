@@ -234,8 +234,11 @@
                     </svg>
                     <span>Camera is ready for SafeDrive monitoring.</span>
                 </div>
-                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                    <button type="button" class="btn-secondary-action" id="btn-toggle-cam" onclick="toggleFeature('camera')" style="padding: 8px 14px; font-size: 0.82rem;">Enabled</button>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                    <div style="display: inline-flex; background: var(--bg-surface-elevated); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 3px; gap: 4px;">
+                        <button type="button" id="btn-cam-on" onclick="setFeatureState('camera', true)" style="padding: 6px 14px; font-size: 0.82rem; font-weight: 700; border: none; border-radius: 7px; cursor: pointer; transition: all 0.2s;">Camera On</button>
+                        <button type="button" id="btn-cam-off" onclick="setFeatureState('camera', false)" style="padding: 6px 14px; font-size: 0.82rem; font-weight: 700; border: none; border-radius: 7px; cursor: pointer; transition: all 0.2s;">Camera Off</button>
+                    </div>
                     <button type="button" class="btn-secondary-action" id="btn-recheck-cam" onclick="recheckCameraPerm()" style="padding: 8px 14px; font-size: 0.82rem;">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <polyline points="23 4 23 10 17 10"></polyline>
@@ -303,8 +306,11 @@
                     </svg>
                     <span>Location is ready for SafeDrive emergency alerts.</span>
                 </div>
-                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                    <button type="button" class="btn-secondary-action" id="btn-toggle-loc" onclick="toggleFeature('gps')" style="padding: 8px 14px; font-size: 0.82rem;">Enabled</button>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                    <div style="display: inline-flex; background: var(--bg-surface-elevated); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 3px; gap: 4px;">
+                        <button type="button" id="btn-gps-on" onclick="setFeatureState('gps', true)" style="padding: 6px 14px; font-size: 0.82rem; font-weight: 700; border: none; border-radius: 7px; cursor: pointer; transition: all 0.2s;">Location On</button>
+                        <button type="button" id="btn-gps-off" onclick="setFeatureState('gps', false)" style="padding: 6px 14px; font-size: 0.82rem; font-weight: 700; border: none; border-radius: 7px; cursor: pointer; transition: all 0.2s;">Location Off</button>
+                    </div>
                     <button type="button" class="btn-secondary-action" id="btn-recheck-loc" onclick="recheckLocationPerm()" style="padding: 8px 14px; font-size: 0.82rem;">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <polyline points="23 4 23 10 17 10"></polyline>
@@ -692,18 +698,22 @@ document.addEventListener('DOMContentLoaded', () => {
     if (window.SafeDrivePermissions) { SafeDrivePermissions.checkAll(); }
     syncThemeButtons();
 });
+function styleTogglePair(onBtn, offBtn, isOn) {
+    if (!onBtn || !offBtn) return;
+    onBtn.style.background = isOn ? '#2563eb' : 'transparent';
+    onBtn.style.color = isOn ? '#ffffff' : 'var(--text-secondary)';
+    offBtn.style.background = !isOn ? '#ef4444' : 'transparent';
+    offBtn.style.color = !isOn ? '#ffffff' : 'var(--text-secondary)';
+}
 function syncFeatureToggles() {
     const camEnabled = localStorage.getItem('safedrive_camera_enabled') !== 'false';
     const gpsEnabled = localStorage.getItem('safedrive_gps_enabled') !== 'false';
-    const btnCam = document.getElementById('btn-toggle-cam');
-    const btnLoc = document.getElementById('btn-toggle-loc');
-    if (btnCam) btnCam.textContent = camEnabled ? 'Camera: ON (Click to Disable)' : 'Camera: OFF (Click to Enable)';
-    if (btnLoc) btnLoc.textContent = gpsEnabled ? 'GPS: ON (Click to Disable)' : 'GPS: OFF (Click to Enable)';
+    styleTogglePair(document.getElementById('btn-cam-on'), document.getElementById('btn-cam-off'), camEnabled);
+    styleTogglePair(document.getElementById('btn-gps-on'), document.getElementById('btn-gps-off'), gpsEnabled);
 }
-function toggleFeature(type) {
+function setFeatureState(type, enabled) {
     const key = type === 'camera' ? 'safedrive_camera_enabled' : 'safedrive_gps_enabled';
-    const current = localStorage.getItem(key) !== 'false';
-    localStorage.setItem(key, current ? 'false' : 'true');
+    localStorage.setItem(key, enabled ? 'true' : 'false');
     syncFeatureToggles();
 }
 document.addEventListener('DOMContentLoaded', syncFeatureToggles);

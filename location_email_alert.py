@@ -102,21 +102,6 @@ This is an automated emergency alert from the Drowsiness Detection System.
 
         # Email credentials (configured for emergency alerts)
         sender_email = os.getenv("SENDER_EMAIL")
-        sender_password = os.getenv("SENDER_PASSWORD")
-        if sender_password:
-            sender_password = sender_password.replace(" ", "")
-
-        if not sender_password:
-            print("❌ SENDER_PASSWORD not found in environment variables.")
-            raise ValueError("Email password not configured")
-
-        msg = MIMEText(body)
-        msg['Subject'] = subject
-        msg['From'] = sender_email
-        msg['To'] = receiver_email
-        msg['X-Priority'] = '1'  # High priority
-        msg['X-MSMail-Priority'] = 'High'
-
         brevo_key = os.getenv('BREVO_API_KEY', '').strip()
         if brevo_key:
             r = requests.post(
@@ -134,6 +119,21 @@ This is an automated emergency alert from the Drowsiness Detection System.
                 print("Emergency email sent successfully via Brevo HTTPS API.")
                 return
             raise RuntimeError(f"Brevo API error {r.status_code}: {r.text[:200]}")
+
+        sender_password = os.getenv("SENDER_PASSWORD")
+        if sender_password:
+            sender_password = sender_password.replace(" ", "")
+
+        if not sender_password:
+            print("❌ SENDER_PASSWORD not found in environment variables.")
+            raise ValueError("Email password not configured")
+
+        msg = MIMEText(body)
+        msg['Subject'] = subject
+        msg['From'] = sender_email
+        msg['To'] = receiver_email
+        msg['X-Priority'] = '1'  # High priority
+        msg['X-MSMail-Priority'] = 'High'
 
         try:
             # Use SMTP_SSL for port 465 (implicit SSL) which is often more reliable

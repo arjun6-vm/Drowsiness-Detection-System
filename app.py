@@ -787,7 +787,7 @@ def process_frame():
                     if st['warning_count'] == 4:
                         def _send_alert_bg(uname):
                             try:
-                                contact = contacts_collection.find_one({'username': uname})
+                                contact = contacts_collection.find_one({'username': uname, 'type': 'trusted'})
                                 if not contact or not contact.get('email'):
                                     return
                                 with driver_locations_lock:
