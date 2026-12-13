@@ -83,8 +83,23 @@
 
 {% block extra_scripts %}
 <script>
-// State Management for Monitoring
-let currentMonitoringState = 'ACTIVE';
+// State Management for Monitoring (persisted across tab navigation)
+let currentMonitoringState = localStorage.getItem('safedrive_monitoring_state') || 'ACTIVE';
+
+function applyMonitoringBadge(state) {
+    const badge = document.getElementById('monitor-status-badge');
+    if (!badge) return;
+    if (state === 'ACTIVE') {
+        badge.className = 'status-stat-value badge-active';
+        badge.innerHTML = '<span class="pulse-dot"></span><span id="monitor-status-text">ACTIVE</span>';
+    } else if (state === 'PAUSED') {
+        badge.className = 'status-stat-value badge-paused';
+        badge.innerHTML = '<span id="monitor-status-text">PAUSED</span>';
+    } else if (state === 'STOPPED') {
+        badge.className = 'status-stat-value badge-stopped';
+        badge.innerHTML = '<span id="monitor-status-text">STOPPED</span>';
+    }
+}
 
 async function handleControl(action) {
     try {
@@ -95,22 +110,15 @@ async function handleControl(action) {
         });
         const data = await response.json();
 
-        const badge = document.getElementById('monitor-status-badge');
-        const text = document.getElementById('monitor-status-text');
-
         if (action === 'start' || action === 'resume') {
             currentMonitoringState = 'ACTIVE';
-            badge.className = 'status-stat-value badge-active';
-            badge.innerHTML = '<span class=\"pulse-dot\"></span><span id=\"monitor-status-text\">ACTIVE</span>';
         } else if (action === 'pause') {
             currentMonitoringState = 'PAUSED';
-            badge.className = 'status-stat-value badge-paused';
-            badge.innerHTML = '<span id=\"monitor-status-text\">PAUSED</span>';
         } else if (action === 'stop') {
             currentMonitoringState = 'STOPPED';
-            badge.className = 'status-stat-value badge-stopped';
-            badge.innerHTML = '<span id=\"monitor-status-text\">STOPPED</span>';
         }
+        localStorage.setItem('safedrive_monitoring_state', currentMonitoringState);
+        applyMonitoringBadge(currentMonitoringState);
     } catch (err) {
         console.error('Failed to dispatch monitoring control:', err);
     }
@@ -267,7 +275,10 @@ async function startBrowserWebcam() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    startBrowserWebcam();
+    applyMonitoringBadge(currentMonitoringState);
+    if (localStorage.getItem('safedrive_camera_enabled') !== 'false') {
+        startBrowserWebcam();
+    }
 });
 </script>
 {% endblock %}

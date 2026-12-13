@@ -784,6 +784,18 @@ def process_frame():
                 else:
                     alert_state = 'critical'
                     log_event('alert', 'Final alert triggered', username=driver_username)
+                    if st['warning_count'] == 4:
+                        def _send_alert_bg(uname):
+                            try:
+                                contact = contacts_collection.find_one({'username': uname})
+                                if not contact or not contact.get('email'):
+                                    return
+                                with driver_locations_lock:
+                                    loc = driver_locations.get(uname)
+                                send_location_email(contact['email'], location_data=loc)
+                            except Exception as e_mail:
+                                log_event('error', f'Emergency email failed: {e_mail}', username=uname)
+                        threading.Thread(target=_send_alert_bg, args=(driver_username,), daemon=True).start()
         w_count = st['warning_count']
 
     return jsonify({
