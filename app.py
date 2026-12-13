@@ -392,6 +392,7 @@ def control_monitoring():
         monitoring_paused = True
         log_event("PAUSED", "Monitoring paused by user", username=current_driver)
     elif action == 'resume':
+        monitoring_active = True
         monitoring_paused = False
         closed_start_time = None
         open_start_time = None
